@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // User Profile Rules
+    match /users/{userId} {
+      // Profiles are private to the owner
+      allow get: if isOwner(userId);
+      
+      allow create: if isOwner(userId) 
+        && isValidId(userId)
+        && request.resource.data.keys().hasAll(['uid', 'walletBalance', 'referralCode', 'tasksCompleted', 'rating', 'createdAt'])
+        && request.resource.data.walletBalance == 0
+        && request.resource.data.tasksCompleted == 0
+        && request.resource.data.uid == userId;
+
+      allow update: if isOwner(userId)
+        && request.resource.data.uid == resource.data.uid // Immutable
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'walletBalance', 'tasksCompleted', 'rating']);
+    }
+
+    // Tasks Rules
+    match /tasks/{taskId} {
+      allow list, get: if isSignedIn();
+      allow create: if isSignedIn(); // Allow seeding for demo
+    }
+
+    // Completed Tasks Rules
+    match /completed_tasks/{completionId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      allow create: if isSignedIn() 
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'completed'
+        && get(/databases/$(database)/documents/tasks/$(request.resource.data.taskId)).data.rewardAmount == request.resource.data.rewardEarned;
+    }
+
+    // Withdrawal Rules
+    match /withdrawals/{withdrawalId} {
+      function isAdmin() {
+        return request.auth.token.email == 'broms7009@gmail.com';
+      }
+
+      allow list, get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && (request.resource.data.status == 'pending' || request.resource.data.status == 'processed')
+        && request.resource.data.amount > 0
+        && request.resource.data.amount <= get(/databases/$(database)/documents/users/$(request.auth.uid)).data.walletBalance;
+
+      allow update: if isSignedIn() && isAdmin();
+    }
+  }
+}

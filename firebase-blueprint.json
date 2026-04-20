@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user account details, wallet balance, and referral information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "walletBalance": { "type": "number" },
+        "referralCode": { "type": "string" },
+        "referredBy": { "type": "string" },
+        "rating": { "type": "number" },
+        "tasksCompleted": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "walletBalance", "referralCode"]
+    },
+    "Task": {
+      "title": "Available Task",
+      "description": "Information about earning tasks for users.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "instructions": { "type": "string" },
+        "rewardAmount": { "type": "number" },
+        "category": { "type": "string" },
+        "duration": { "type": "string" },
+        "rating": { "type": "number" },
+        "totalRatings": { "type": "integer" }
+      },
+      "required": ["title", "rewardAmount", "instructions"]
+    },
+    "UserTask": {
+      "title": "Completed Task",
+      "description": "Records of tasks completed by users.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "completed"] },
+        "rewardEarned": { "type": "number" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "taskId", "status"]
+    },
+    "Withdrawal": {
+      "title": "Withdrawal Request",
+      "description": "User requests to withdraw money from their wallet.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "processed", "rejected"] },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "upiId": { "type": "string" }
+      },
+      "required": ["userId", "amount", "status", "upiId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and wallet data."
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Global tasks available for all users."
+    },
+    "/completed_tasks/{completionId}": {
+      "schema": "UserTask",
+      "description": "Log of completed tasks."
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": "Withdrawal",
+      "description": "User withdrawal requests."
+    }
+  }
+}
